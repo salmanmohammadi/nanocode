@@ -211,8 +211,10 @@ def evaluate_task(model, tokenizer, minibatch_size, data, task_meta, compute_dty
                 # pad to a fixed batch size and evaluate
                 items_to_pad = minibatch_size - len(idx)
                 # but only pad ids and masks, so our scoring loop later still only looks at valid rows
-                idx.extend([idx[-1]] * items_to_pad)
-                masks.extend([masks[-1]] * items_to_pad)
+                # pad with empty sequences instead of duplicating the last item to avoid
+                # inflating accuracy counts for the duplicated entry
+                idx.extend([[ignore_idx] * len(idx[-1])] * items_to_pad)
+                masks.extend([[0] * len(masks[-1])] * items_to_pad)
                 break
             batch_idx, batch_masks, batch_num_seqs, batch_answers = tokenize_example(data[cursor], tokenizer, task_meta, max_seq_len, data)
             idx.extend(batch_idx)
@@ -235,7 +237,7 @@ def evaluate_task(model, tokenizer, minibatch_size, data, task_meta, compute_dty
             if task_type in ["multiple_choice", "schema"]:
                 choice_losses = loss[batch_idx:batch_idx + n]
                 seq_lens = sequence_lengths[batch_idx:batch_idx + n]
-                mean_losses = choice_losses / seq_lens
+                mean_losses = choice_losses / jnp.maximum(seq_lens, 1)
                 pred_idx = np.argmin(mean_losses)
                 is_correct = bool(pred_idx == a)
                 batch_idx += n

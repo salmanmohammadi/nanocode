@@ -90,7 +90,7 @@ for k, v in vars(args).items():
     print0(f"  {k}: {v}")
 
 grad_accm_steps = batch_size // minibatch_size
-assert batch_size % grad_accm_steps == 0, "batch_size must be evenly divisble by grad_accm_steps."
+assert batch_size % minibatch_size == 0, "batch_size must be evenly divisible by minibatch_size."
 max_seq_len = config.sequence_len
 eval_tokens = batch_size * max_seq_len * 40 * world_size
 checkpoint_dir = model_dir / "base_checkpoints"
