@@ -83,7 +83,7 @@ for k, v in vars(args).items():
     print0(f"  {k}: {v}")
 
 grad_accm_steps = batch_size // minibatch_size
-assert batch_size % grad_accm_steps == 0, "batch_size must be evenly divisble by grad_accm_steps."
+assert batch_size % minibatch_size == 0, "batch_size must be evenly divisible by minibatch_size."
 
 tokenizer = get_tokenizer()
 token_bytes = get_token_bytes()
@@ -110,7 +110,7 @@ for name, layer in [("wte", model.wte), ("h", model.h),("lm_head", model.lm_head
     num_params = jax.tree.reduce(operator.add, jax.tree.map(jnp.size, layer))
     print0(f"  {num_params/1e6}M {name} parameters")
 
-num_flops_per_token = estimate_flops(model) * 4/3 # accounts for the additional forward pass we perform with the ref model
+num_flops_per_token = estimate_flops(model) # SFT uses a single forward+backward pass, no ref model
 print0(f"Estimated FLOPs per token: {num_flops_per_token}")
 
 state = Muon.init(

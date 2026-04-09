@@ -86,7 +86,7 @@ for k, v in vars(args).items():
     print0(f"  {k}: {v}")
 
 grad_accm_steps = batch_size // minibatch_size
-assert batch_size % grad_accm_steps == 0, "batch_size must be evenly divisble by grad_accm_steps."
+assert batch_size % minibatch_size == 0, "batch_size must be evenly divisible by minibatch_size."
 
 tokenizer = get_tokenizer()
 token_bytes = get_token_bytes()
@@ -239,6 +239,7 @@ def dist_dataloader(dataset, batch_size, minibatch_size, seq_len, tokenizer, mes
 
 
 train_loader = dist_dataloader(train_ds, batch_size, minibatch_size, max_seq_len, tokenizer, mesh)
+val_minibatch_size = minibatch_size * 2 # account for concatenated chosen/rejected pairs
 get_val_pref_dataloader = lambda: dist_dataloader(val_pref_ds, minibatch_size, minibatch_size, max_seq_len, tokenizer, mesh)
 get_val_bpb_dataloader = lambda: dist_bpb_dataloader(val_bpb_ds, minibatch_size, max_seq_len, tokenizer, mesh)
 
@@ -430,7 +431,7 @@ for step in range(num_steps):
 
     if (step % eval_every == 0) or last_step:
         d0 = time.perf_counter()
-        eval_steps = eval_tokens // (minibatch_size * max_seq_len * world_size)
+        eval_steps = eval_tokens // (val_minibatch_size * max_seq_len * world_size)
         val_bpb = evaluate_bpb(model, get_val_bpb_dataloader(), eval_steps, token_bytes, compute_dtype, mesh)
         val_loss, val_acc, val_margins, val_chosen, val_rejected = evaluate_dpo(model, ref_model, get_val_pref_dataloader(), eval_steps)
         print0(f"\tval bpb: {float(val_bpb):.4f} | val loss: {val_loss:.3f} | val acc: {val_acc:.3f} | val margins: {val_margins:.3f} | val rewards: {val_chosen:.2f}/{val_rejected:.2f} | dt: {(time.perf_counter() - d0):.2f}s")
